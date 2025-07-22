@@ -1,0 +1,277 @@
+package com.deal;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Stack;
+import java.util.TreeMap;
+import java.util.Map.Entry;
+
+import org.apache.commons.lang3.StringUtils;
+
+/**
+ * Long sequence data processing
+ * Note：
+ * 		1.All T is converted to U   
+ */
+public class LongSeqDeal {
+
+	static Map<String,String> roleMap = new HashMap<String, String>();
+	
+	static{
+		roleMap.put("A", "A");
+		roleMap.put("C", "R");
+		roleMap.put("G", "N");
+		roleMap.put("U", "D");
+		roleMap.put("AA", "C");
+		roleMap.put("AC", "Q");
+		roleMap.put("AG", "E");
+		roleMap.put("AU", "G");
+		roleMap.put("CA", "H");
+		roleMap.put("CC", "I");
+		roleMap.put("CG", "L");
+		roleMap.put("CU", "K");
+		roleMap.put("GA", "M");
+		roleMap.put("GC", "F");
+		roleMap.put("GG", "P");
+		roleMap.put("GU", "S");
+		roleMap.put("UA", "T");
+		roleMap.put("UC", "W");
+		roleMap.put("UG", "Y");
+		roleMap.put("UU", "V");
+		
+	}
+
+	public static void main(String[] args) throws IOException  {
+		String filepath = new File("").getCanonicalPath() + "\\299\\";
+		String fileName = "16S_299_2.fas"; //filename
+		
+		datapre(filepath,fileName);//preconditioning
+		dataLast(filepath,fileName);//Final treatment
+	}
+
+
+	private static void datapre(String filepath,String fileName) {
+		BufferedReader reader = null;
+		BufferedWriter writer = null;
+		try {
+			String[] split = StringUtils.split(fileName, ".");
+			String originName = split[0];
+			String extraName = split[1];
+			
+			reader = new BufferedReader(new FileReader(filepath + fileName));
+			
+			String line = null;
+			
+//			boolean flag = true;//When the first line of text is read, \n is not printed
+			
+			writer = new BufferedWriter(new FileWriter(filepath + originName + "-pre." + extraName));
+			while((line = reader.readLine())!=null){
+				if(StringUtils.contains(line, "|")){
+					writer.write("\n");
+//					if(flag){
+//						
+//					}else{
+//						writer.write("\n");
+//						flag = false;
+//					}
+					String substringBefore = StringUtils.substringBefore(line, "|");
+					writer.write(substringBefore + ","); 
+				}else{
+					writer.write(line + ","); 
+				}
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		}finally{
+			if(reader != null){
+				try {
+					reader.close();
+				} catch (IOException e) {
+					e.printStackTrace();
+				}
+				if(writer != null){
+					try {
+						writer.close();
+					} catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+			}
+		}
+	}
+	/**
+	 * Final data processing
+	 * @param base
+	 */
+	static void dataLast(String filepath,String fileName){
+		BufferedReader reader = null;
+		BufferedWriter writer = null;
+		BufferedWriter writer2 = null;
+		try {
+			String[] split = StringUtils.split(fileName, ".");
+			String originName = split[0];
+			String extraName = split[1];
+			
+			reader = new BufferedReader(new FileReader(filepath + originName + "-pre." + extraName));
+			String line = null;
+			boolean flag = true;//When the first line of text is read, \n is not printed
+			
+			writer = new BufferedWriter(new FileWriter(filepath + originName + "-result." + extraName));
+			writer2 = new BufferedWriter(new FileWriter(filepath + originName + "-result." + extraName + ".fasta"));
+			
+			while((line = reader.readLine())!=null){
+				if(flag){
+					
+				}else{
+					writer.write("\n");
+					flag = false;
+				}
+				String[] strs = StringUtils.split(line, ",");
+				if(strs == null || strs.length < 1){
+					continue;
+				}
+				writer.write(strs[0] + "\n");
+				String seq = strs[1];
+				String str = strs[2];
+				//.txt
+				writer.write("Seq: " + seq + "\n");
+				writer.write("Str: " + str + "\n");
+				String result = LongSeqDeal.datadeal(seq, seq, str);
+				writer.write("result: " + result + "\n");
+				
+				//.fasta
+				writer2.write(StringUtils.substringBefore(strs[0], ".") + "\n");
+				writer2.write(result + "\n");
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		}finally{
+			if(reader != null){
+				try {
+					reader.close();
+				} catch (IOException e) {
+					e.printStackTrace();
+				}
+				if(writer != null){
+					try {
+						writer.close();
+					} catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+				if(writer2 != null){
+					try {
+						writer2.close();
+					} catch (IOException e) {
+						e.printStackTrace();
+					}
+				}
+			}
+		}
+	}
+	
+	/**
+	 * Data processing:
+	 * @param seq  sequence
+	 * @param seq2  Sequence copy
+	 * @param str  structure
+	 * @return
+	 */
+	private static String datadeal(String seq,String seq2,String str) {
+		System.out.println("seqlength: " + seq.length());
+		//step1   Remove the coordinates of all unpaired (i.e.) and placed in the Map, and key and value are coordinate values
+		Map<Integer, Integer> mismatchMap = new HashMap<Integer, Integer>();
+		for (int i = 0; i < str.length(); i++) {//Fetch all unmatched nodes
+			if(str.charAt(i) == '.'){
+				mismatchMap.put(i+1, i+1);
+			}
+		}
+		
+		System.out.println("mismatchMaplength: " + mismatchMap.size() + ",content: " + mismatchMap.toString());
+		//step2 Removes. at the tail of the sequence
+		for (int i = 0; i < str.length(); i++) {
+			if(str.endsWith(".")){
+				str = str.substring(0,str.length()-1);
+			}else{
+				break;
+			}
+		}
+		
+		//step3: Stores the coordinates of the pair (i.e., a pair of parentheses) in the Map, with the coordinate value of '(' as key and the coordinate value of ')' as value
+		Map<Integer,Integer> m = new HashMap<Integer,Integer>();
+		
+		Stack<Character> st = new Stack<Character>();
+		Stack<Integer> num = new Stack<Integer>();
+		
+		for (int i = 0; i < str.length(); i++) {
+			if(st.empty()){
+				st.push(str.charAt(i));
+				num.push(i+1);
+				i++;
+			}
+			char temp = st.peek();//Takes the top element of the stack
+			if(temp == ')'){
+				break;
+			}else if(temp == '(' && str.charAt(i) == ')'){
+				int tnum = num.peek();
+				num.pop();
+				m.put(tnum, i+1);
+				st.pop();
+			}else if(str.charAt(i) == '.'){
+				
+			}else{
+				st.push(str.charAt(i));
+				num.push(i+1);
+			}
+		}
+		System.out.println("matchlength: "+ m.size() + ",content: " + m.toString());
+		//step4  Merge matched and unmatched results
+		m.putAll(mismatchMap);
+		
+		//step5  Sort by Map key in ascending order
+		Map<Integer,Integer> treeMap = new TreeMap<Integer, Integer>(new Comparator<Integer>() {
+			@Override
+			public int compare(Integer o1, Integer o2) {
+				return o1.compareTo(o2);
+			}
+		});
+		
+		treeMap.putAll(m);
+		
+		System.out.println("all sortlength: " + treeMap.size() + ",content: "  + treeMap.toString());
+		
+		//step6    Replace all T in the sequence with U
+		seq2 = seq2.replace("T", "U");
+		char[] seq2Array = seq2.toCharArray();
+		
+        //step7  Replace according to the rules
+		List<String> result = new ArrayList<String>();
+		for (Entry<Integer, Integer> entry : treeMap.entrySet()) {
+			Integer key = entry.getKey()-1;
+			Integer value = entry.getValue()-1;
+			
+			if(key == value){//Unpaired node
+				StringBuffer sb = new StringBuffer();
+				sb.append(seq2.charAt(key));
+				result.add(roleMap.get(sb.toString()));//Replace
+			}else{//Paired node
+				StringBuffer sb = new StringBuffer();
+				sb.append(seq2.charAt(key));
+				sb.append(seq2.charAt(value));
+				result.add(roleMap.get(sb.toString()));//Replace
+			}
+		}
+		System.out.println("\n");
+		return StringUtils.join(result.toArray());
+	}
+}
